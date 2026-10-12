@@ -22,7 +22,7 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-# 发布 ToolCallFailedEvent 并返回对应 ToolResult
+# 发布 ToolCallFailedEvent 并返回对应 带错误标记的ToolResult
 async def _fail(
     bus: EventBus,
     run_id: str,
@@ -67,14 +67,14 @@ async def invoke_tool(
 
     def elapsed() -> int:
         return int((time.monotonic() - t0) * 1000)
-
+    #查找工具
     tool = registry.get(tool_call.name)
     if tool is None:
         return await _fail(
             bus, run_id, tool_call,
             "runtime_error", f"unknown tool: {tool_call.name}", elapsed(),
         )
-
+    #检查必填参数
     required: list[str] = cast(list[str], tool.input_schema.get("required", []))
     missing = [p for p in required if p not in tool_call.input]
     if missing:
@@ -82,7 +82,7 @@ async def invoke_tool(
             bus, run_id, tool_call,
             "schema_error", f"missing required parameters: {', '.join(missing)}", elapsed(),
         )
-
+    #执行工具，最多等待10秒
     try:
         result = await asyncio.wait_for(tool.invoke(dict(tool_call.input)), timeout=timeout)
         ms = elapsed()
